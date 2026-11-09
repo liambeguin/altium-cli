@@ -19,6 +19,15 @@ altium-sync            (asset capture, snapshot-bound addresses/patches, library
 altium-cli             (CLI binary)
 ```
 
+## Schematic Cone Viewer (in progress, 2026-11-09)
+
+The approved design for a read-only Rust/Rune schematic cone viewer is in
+`docs/superpowers/specs/2026-11-09-altium-cone-viewer-design.md`. The planned
+implementation separates `altium-connectivity`, `altium-cone-engine`, and
+`altium-viewer-core` from the `altium-cone-viewer` Rune application. Initial
+work targets normalized connectivity and a Linux desktop viewer; proprietary
+Altium fixtures are not committed.
+
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 
 [NEXT.md](NEXT.md) is the accepted implementation plan: collection/index addresses
