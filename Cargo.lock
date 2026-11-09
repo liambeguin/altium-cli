@@ -48,6 +48,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "altium-connectivity"
+version = "0.2.0"
+dependencies = [
+ "altium-format",
+ "altium-format-types",
+ "thiserror",
+]
+
+[[package]]
 name = "altium-format"
 version = "0.2.0"
 dependencies = [

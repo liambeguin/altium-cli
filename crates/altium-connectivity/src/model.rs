@@ -170,18 +170,10 @@ impl Pin {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EndpointKind {
     Pin(PinId),
-    Port {
-        name: String,
-    },
-    SheetEntry {
-        name: String,
-    },
-    Label {
-        name: String,
-    },
-    Power {
-        name: String,
-    },
+    Port { name: String },
+    SheetEntry { name: String },
+    Label { name: String },
+    Power { name: String },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -200,11 +192,7 @@ impl Endpoint {
         }
     }
 
-    pub fn named(
-        id: EndpointId,
-        kind: EndpointKind,
-        source_location: SourceLocation,
-    ) -> Self {
+    pub fn named(id: EndpointId, kind: EndpointKind, source_location: SourceLocation) -> Self {
         Self {
             id,
             kind,
@@ -284,6 +272,7 @@ pub struct Design {
     endpoints: HashMap<EndpointId, Endpoint>,
     nets: HashMap<NetId, Net>,
     relations: Vec<Relation>,
+    diagnostics: Vec<crate::Diagnostic>,
 }
 
 impl Design {
@@ -306,6 +295,28 @@ impl Design {
             endpoints: endpoints.into_iter().map(|v| (v.id(), v)).collect(),
             nets: nets.into_iter().map(|v| (v.id(), v)).collect(),
             relations: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts_with_metadata(
+        documents: Vec<Document>,
+        components: Vec<Component>,
+        pins: Vec<Pin>,
+        endpoints: Vec<Endpoint>,
+        nets: Vec<Net>,
+        relations: Vec<Relation>,
+        diagnostics: Vec<crate::Diagnostic>,
+    ) -> Self {
+        Self {
+            documents: documents.into_iter().map(|v| (v.id(), v)).collect(),
+            components: components.into_iter().map(|v| (v.id(), v)).collect(),
+            pins: pins.into_iter().map(|v| (v.id(), v)).collect(),
+            endpoints: endpoints.into_iter().map(|v| (v.id(), v)).collect(),
+            nets: nets.into_iter().map(|v| (v.id(), v)).collect(),
+            relations,
+            diagnostics,
         }
     }
 
@@ -339,5 +350,19 @@ impl Design {
 
     pub fn nets(&self) -> impl Iterator<Item = &Net> {
         self.nets.values()
+    }
+
+    pub fn diagnostics(&self) -> &[crate::Diagnostic] {
+        &self.diagnostics
+    }
+
+    pub(crate) fn merge(&mut self, other: Self) {
+        self.documents.extend(other.documents);
+        self.components.extend(other.components);
+        self.pins.extend(other.pins);
+        self.endpoints.extend(other.endpoints);
+        self.nets.extend(other.nets);
+        self.relations.extend(other.relations);
+        self.diagnostics.extend(other.diagnostics);
     }
 }
