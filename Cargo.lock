@@ -180,6 +180,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "altium-viewer-core"
+version = "0.2.0"
+dependencies = [
+ "altium-connectivity",
+ "altium-format",
+ "altium-format-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "anstream"
 version = "0.6.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"

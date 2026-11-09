@@ -26,7 +26,9 @@ The approved design for a read-only Rust/Rune schematic cone viewer is in
 implementation separates `altium-connectivity`, `altium-cone-engine`, and
 `altium-viewer-core` from the `altium-cone-viewer` Rune application. Initial
 work targets normalized connectivity and a Linux desktop viewer; proprietary
-Altium fixtures are not committed.
+Altium fixtures are not committed. The connectivity model, structured
+SchDoc adapter, project loader, and UI-neutral source scene are implemented;
+cone traversal and Rune presentation remain in progress.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 
