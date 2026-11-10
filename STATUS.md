@@ -29,7 +29,9 @@ work targets normalized connectivity and a Linux desktop viewer; proprietary
 Altium fixtures are not committed. The connectivity model, structured
 SchDoc adapter, project loader, UI-neutral source scene, deterministic
 UI-independent cone engine, and viewer-core tab/command state are implemented;
-Rune presentation remains in progress.
+the Rune viewer scaffold now builds on pinned revision
+`b73010b85b451ad687a7189d347dd8875fb91e24`; schematic interaction remains in
+progress.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 
