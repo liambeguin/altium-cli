@@ -24,7 +24,9 @@ This software is provided as-is without warranty. YOU area responsible for anyth
 - `altium-format-derive`: proc-macro derives
 - `altium-format`: core parsers/serializers for Altium formats
 - `altium-format-spec`: declarative spec language for Altium files
-- `altium-cli`: command-line interface
+- `altium-connectivity`: normalized schematic connectivity graph
+- `altium-cli`: command-line interface (headless)
+- `altium-cone-viewer`: Rune desktop viewer
 
 ## Current CLI commands
 
@@ -36,8 +38,17 @@ This software is provided as-is without warranty. YOU area responsible for anyth
 - `apply <spec>` — apply spec file to create/update Altium document
 - `dump <document>` — reverse-generate spec from Altium file
 - `info <path>` — document summary
+- `nets <path> [--format text|json]` — resolved schematic connectivity counts
 - `query <path> "<AQL>"` — query with Altium Query Language
 - `cfb ls|dump|blocks|diff|cat ...` — CFB/OLE container inspection
+
+The headless connectivity command shares the normalized graph used by the
+Rune viewer:
+
+```bash
+altium nets design.PrjPcb
+altium nets design.PrjPcb --format json
+```
 
 Spec files use explicit document extensions: `.schlib-spec`, `.pcblib-spec`,
 `.schdoc-spec`, `.pcbdoc-spec`, and `.prjpcb-spec`.

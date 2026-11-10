@@ -21,6 +21,7 @@ use altium_format_spec::{
 use clap::{Parser, Subcommand};
 
 mod cfb;
+mod connectivity;
 
 #[derive(Parser)]
 #[command(name = "altium", about = "CLI tool for Altium Designer files")]
@@ -113,6 +114,14 @@ enum Commands {
         /// Output spec file path (overrides default)
         #[arg(long)]
         output: Option<PathBuf>,
+    },
+    /// Show resolved schematic connectivity counts
+    Nets {
+        /// Path to a .PrjPcb or .SchDoc file
+        path: PathBuf,
+        /// Output format: text or json
+        #[arg(long, value_enum, default_value = "text")]
+        format: connectivity::OutputFormat,
     },
     /// Show document summary (object counts, net names, hierarchy)
     Info {
@@ -300,6 +309,12 @@ fn main() -> ExitCode {
         }
         Commands::Dump { document, output } => {
             if let Err(e) = run_dump(&document, output.as_ref()) {
+                eprintln!("Error: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+        Commands::Nets { path, format } => {
+            if let Err(e) = run_nets(&path, format) {
                 eprintln!("Error: {e}");
                 return ExitCode::FAILURE;
             }
@@ -1764,6 +1779,15 @@ fn compile_and_resolve(
         import_paths,
         imported_components: imported_components_for_exec,
     })
+}
+
+fn run_nets(path: &std::path::Path, format: connectivity::OutputFormat) -> anyhow::Result<()> {
+    let summary = connectivity::summarize(path)?;
+    print!(
+        "{}",
+        connectivity::render_connectivity_summary(&summary, format)?
+    );
+    Ok(())
 }
 
 fn run_info(path: &std::path::Path, format: &str) -> anyhow::Result<()> {

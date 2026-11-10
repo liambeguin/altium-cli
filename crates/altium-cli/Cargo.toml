@@ -22,6 +22,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+altium-connectivity = { version = "0.2.0", path = "../altium-connectivity" }
 altium-format = { version = "0.2.0", path = "../altium-format" }
 altium-format-query = { version = "0.2.0", path = "../altium-format-query" }
 altium-format-spec = { version = "0.2.0", path = "../altium-format-spec", features = ["altium-apply"] }
