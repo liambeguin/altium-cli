@@ -42,6 +42,7 @@ pub fn design_from_sheet(
                                 id: PinId::from_raw(stable_id(document, &pin.unique_id)),
                                 number: pin.designator.clone(),
                                 name: pin.name.clone(),
+                                hidden_net_name: pin.hidden_net_name.clone(),
                                 location: pin.location,
                             })
                         }

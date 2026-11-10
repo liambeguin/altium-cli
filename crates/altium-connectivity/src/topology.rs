@@ -49,6 +49,7 @@ pub struct InputPin {
     pub id: PinId,
     pub number: String,
     pub name: String,
+    pub hidden_net_name: String,
     pub location: CoordPoint,
 }
 
@@ -140,6 +141,12 @@ impl UnionFind {
         if first != second {
             self.parent[second] = first;
         }
+    }
+
+    fn add(&mut self) -> usize {
+        let index = self.parent.len();
+        self.parent.push(index);
+        index
     }
 }
 
@@ -250,6 +257,31 @@ pub fn build_design(input: BuildInput) -> Result<Design, BuildError> {
             .collect();
         for pair in containing.windows(2) {
             union.union(pair[0], pair[1]);
+        }
+    }
+
+    let mut hidden_groups = HashMap::<String, usize>::new();
+    for component in &input.components {
+        for pin in &component.pins {
+            if pin.hidden_net_name.is_empty() {
+                continue;
+            }
+            let group = if let Some(group) = group_for_point(&mut union, &groups, pin.location) {
+                group
+            } else {
+                groups.push(WireGroup {
+                    points: vec![pin.location],
+                    ..WireGroup::default()
+                });
+                union.add()
+            };
+            if let Some(previous) = hidden_groups.get(&pin.hidden_net_name).copied() {
+                union.union(previous, group);
+            } else {
+                hidden_groups.insert(pin.hidden_net_name.clone(), group);
+            }
+            let root = union.find(group);
+            groups[root].names.push(pin.hidden_net_name.clone());
         }
     }
 

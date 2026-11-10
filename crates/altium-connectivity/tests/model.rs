@@ -89,6 +89,7 @@ fn input_pin(id: u64, _component: u64, number: &str, x: i32, y: i32) -> InputPin
         id: PinId::from_raw(id),
         number: number.to_owned(),
         name: number.to_owned(),
+        hidden_net_name: String::new(),
         location: point(x, y),
     }
 }
@@ -222,6 +223,23 @@ fn document_scoped_ids_do_not_collide_between_sheets() {
     let second_net = second.nets().next().expect("second net").id();
     assert_ne!(first_endpoint, second_endpoint);
     assert_ne!(first_net, second_net);
+}
+
+#[test]
+fn hidden_pin_net_name_creates_a_named_net_without_a_wire() {
+    let mut pin = input_pin(1, 1, "1", 100, 0);
+    pin.hidden_net_name = "VCC".to_owned();
+    let design = build_design(BuildInput {
+        document: DocumentId::from_raw(1),
+        name: "sheet".to_owned(),
+        components: vec![input_component(1, vec![pin])],
+        ..BuildInput::default()
+    })
+    .expect("hidden net topology");
+    assert_eq!(
+        design.nets().next().expect("hidden net").name(),
+        Some("VCC")
+    );
 }
 
 #[test]
