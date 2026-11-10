@@ -129,6 +129,102 @@ fn wire_endpoint_connects_pin_and_label_into_one_net() {
 }
 
 #[test]
+fn repeated_label_merges_three_independent_wire_groups() {
+    let design = build_design(BuildInput {
+        document: DocumentId::from_raw(1),
+        name: "sheet".to_owned(),
+        wires: vec![
+            InputWire {
+                id: "W1".to_owned(),
+                vertices: vec![point(0, 0), point(100, 0)],
+            },
+            InputWire {
+                id: "W2".to_owned(),
+                vertices: vec![point(200, 0), point(300, 0)],
+            },
+            InputWire {
+                id: "W3".to_owned(),
+                vertices: vec![point(400, 0), point(500, 0)],
+            },
+        ],
+        labels: vec![
+            InputLabel {
+                id: "L1".to_owned(),
+                name: "SHARED".to_owned(),
+                location: point(0, 0),
+            },
+            InputLabel {
+                id: "L2".to_owned(),
+                name: "SHARED".to_owned(),
+                location: point(200, 0),
+            },
+            InputLabel {
+                id: "L3".to_owned(),
+                name: "SHARED".to_owned(),
+                location: point(400, 0),
+            },
+        ],
+        ..BuildInput::default()
+    })
+    .expect("valid topology");
+
+    let nets: Vec<_> = design.nets().collect();
+    assert_eq!(nets.len(), 1);
+    assert_eq!(nets[0].name(), Some("SHARED"));
+    assert_eq!(nets[0].endpoints().len(), 3);
+}
+
+#[test]
+fn label_on_wire_midpoint_is_connected() {
+    let design = build_design(BuildInput {
+        document: DocumentId::from_raw(1),
+        name: "sheet".to_owned(),
+        wires: vec![InputWire {
+            id: "W1".to_owned(),
+            vertices: vec![point(0, 0), point(100, 0)],
+        }],
+        labels: vec![InputLabel {
+            id: "L1".to_owned(),
+            name: "MID".to_owned(),
+            location: point(50, 0),
+        }],
+        ..BuildInput::default()
+    })
+    .expect("valid topology");
+
+    assert_eq!(
+        design.nets().next().expect("midpoint net").name(),
+        Some("MID")
+    );
+}
+
+#[test]
+fn document_scoped_ids_do_not_collide_between_sheets() {
+    let make = |document| {
+        build_design(BuildInput {
+            document,
+            name: format!("sheet-{document:?}"),
+            components: vec![input_component(1, vec![input_pin(1, 1, "1", 100, 0)])],
+            wires: vec![InputWire {
+                id: "W1".to_owned(),
+                vertices: vec![point(0, 0), point(100, 0)],
+            }],
+            ..BuildInput::default()
+        })
+        .expect("valid topology")
+    };
+    let first = make(DocumentId::from_raw(1));
+    let second = make(DocumentId::from_raw(2));
+
+    let first_endpoint = first.endpoints().next().expect("first endpoint").id();
+    let second_endpoint = second.endpoints().next().expect("second endpoint").id();
+    let first_net = first.nets().next().expect("first net").id();
+    let second_net = second.nets().next().expect("second net").id();
+    assert_ne!(first_endpoint, second_endpoint);
+    assert_ne!(first_net, second_net);
+}
+
+#[test]
 fn no_connect_pin_is_not_added_to_a_net() {
     let design = build_design(BuildInput {
         document: DocumentId::from_raw(1),
@@ -143,7 +239,32 @@ fn no_connect_pin_is_not_added_to_a_net() {
     })
     .expect("valid topology");
 
-    assert!(design.nets().all(|net| net.endpoints().is_empty()));
+    assert!(
+        design
+            .net_for_endpoint(EndpointId::from_raw(stable_endpoint_id()))
+            .is_none()
+    );
+
+    let connected = build_design(BuildInput {
+        document: DocumentId::from_raw(1),
+        name: "sheet".to_owned(),
+        components: vec![input_component(1, vec![input_pin(1, 1, "1", 100, 0)])],
+        wires: vec![InputWire {
+            id: "W1".to_owned(),
+            vertices: vec![point(0, 0), point(100, 0)],
+        }],
+        ..BuildInput::default()
+    })
+    .expect("connected topology");
+    assert!(
+        connected
+            .net_for_endpoint(EndpointId::from_raw(stable_endpoint_id()))
+            .is_some()
+    );
+}
+
+fn stable_endpoint_id() -> u64 {
+    altium_connectivity::stable_id(DocumentId::from_raw(1), "endpoint:1")
 }
 
 #[test]

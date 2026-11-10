@@ -1,4 +1,4 @@
-use altium_connectivity::{ComponentId, DocumentId, PinId};
+use altium_connectivity::{ComponentId, DocumentId, PinId, stable_id};
 use altium_format::api::{ComponentChild, SchDocSheet, SheetObject};
 use altium_format_types::CoordPoint;
 
@@ -118,13 +118,4 @@ impl SourceScene {
         }
         Self { document, objects }
     }
-}
-
-fn stable_id(document: DocumentId, object: &str) -> u64 {
-    let mut hash = 2_166_136_261u64 ^ document.raw();
-    for byte in object.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(16_777_619);
-    }
-    if hash == 0 { 1 } else { hash }
 }

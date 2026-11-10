@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use altium_format_types::coord::CoordPoint;
@@ -26,8 +27,12 @@ pub struct BuildInput {
     pub wires: Vec<InputWire>,
     pub labels: Vec<InputLabel>,
     pub power_objects: Vec<InputPower>,
+    pub ports: Vec<InputPort>,
+    pub sheet_symbols: Vec<InputSheetSymbol>,
     pub buses: Vec<InputBus>,
+    pub junctions: Vec<CoordPoint>,
     pub no_connects: Vec<CoordPoint>,
+    pub unsupported: Vec<InputUnsupported>,
 }
 
 #[derive(Clone, Debug)]
@@ -68,10 +73,32 @@ pub struct InputPower {
 }
 
 #[derive(Clone, Debug)]
+pub struct InputPort {
+    pub id: String,
+    pub name: String,
+    pub location: CoordPoint,
+}
+
+#[derive(Clone, Debug)]
+pub struct InputSheetSymbol {
+    pub id: String,
+    pub file_name: String,
+    pub location: CoordPoint,
+    pub entry_names: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
 pub struct InputBus {
     pub id: String,
     pub vertices: Vec<CoordPoint>,
     pub members: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct InputUnsupported {
+    pub kind: String,
+    pub id: String,
+    pub location: Option<CoordPoint>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -79,28 +106,70 @@ pub struct ProjectInput {
     pub documents: Vec<(DocumentId, PathBuf, altium_format::api::SchDocSheet)>,
 }
 
-#[derive(Clone, Debug)]
-struct PointGroup {
+#[derive(Clone, Debug, Default)]
+struct WireGroup {
+    segments: Vec<(CoordPoint, CoordPoint)>,
     points: Vec<CoordPoint>,
     endpoint_ids: Vec<EndpointId>,
-    label_names: Vec<String>,
+    names: Vec<String>,
 }
 
-impl PointGroup {
-    fn contains(&self, point: CoordPoint) -> bool {
-        self.points.contains(&point)
+#[derive(Clone, Debug)]
+struct UnionFind {
+    parent: Vec<usize>,
+}
+
+impl UnionFind {
+    fn new(count: usize) -> Self {
+        Self {
+            parent: (0..count).collect(),
+        }
+    }
+
+    fn find(&mut self, value: usize) -> usize {
+        if self.parent[value] != value {
+            let root = self.find(self.parent[value]);
+            self.parent[value] = root;
+        }
+        self.parent[value]
+    }
+
+    fn union(&mut self, first: usize, second: usize) {
+        let first = self.find(first);
+        let second = self.find(second);
+        if first != second {
+            self.parent[second] = first;
+        }
     }
 }
 
 pub fn build_design(input: BuildInput) -> Result<Design, BuildError> {
+    let mut component_ids = std::collections::HashSet::new();
+    let mut pin_ids = std::collections::HashSet::new();
+    for component in &input.components {
+        if !component_ids.insert(component.id) {
+            return Err(BuildError {
+                document: input.document,
+                object: component.designator.clone(),
+                reason: "duplicate component identifier".to_owned(),
+            });
+        }
+        for pin in &component.pins {
+            if !pin_ids.insert(pin.id) {
+                return Err(BuildError {
+                    document: input.document,
+                    object: pin.number.clone(),
+                    reason: "duplicate pin identifier".to_owned(),
+                });
+            }
+        }
+    }
     let mut documents = Vec::new();
     let mut components = Vec::new();
     let mut pins = Vec::new();
     let mut endpoints = Vec::new();
-    let mut groups = Vec::new();
     let mut diagnostics = Vec::new();
     let mut relations = Vec::new();
-    let mut endpoint_counter = 1u64;
 
     for component in &input.components {
         let mut pin_ids = Vec::new();
@@ -113,12 +182,13 @@ pub fn build_design(input: BuildInput) -> Result<Design, BuildError> {
                 pin.name.clone(),
                 source.clone(),
             );
-            let endpoint_id = EndpointId::from_raw(endpoint_counter);
-            endpoint_counter += 1;
-            let endpoint = Endpoint::pin(endpoint_id, pin.id, source);
+            let endpoint_id = EndpointId::from_raw(stable_id(
+                input.document,
+                &format!("endpoint:{}", pin.id.raw()),
+            ));
             pin_ids.push(pin.id);
             pins.push(normalized);
-            endpoints.push(endpoint);
+            endpoints.push(Endpoint::pin(endpoint_id, pin.id, source));
         }
 
         let source = SourceLocation::new(
@@ -135,119 +205,230 @@ pub fn build_design(input: BuildInput) -> Result<Design, BuildError> {
         ));
     }
 
-    for wire in &input.wires {
-        if wire.vertices.len() < 2 {
-            return Err(BuildError {
-                document: input.document,
-                object: wire.id.clone(),
-                reason: "wire must contain at least two vertices".to_owned(),
-            });
+    let mut groups: Vec<WireGroup> = input
+        .wires
+        .iter()
+        .map(|wire| {
+            if wire.vertices.len() < 2 {
+                return Err(BuildError {
+                    document: input.document,
+                    object: wire.id.clone(),
+                    reason: "wire must contain at least two vertices".to_owned(),
+                });
+            }
+            Ok(WireGroup {
+                segments: wire.vertices.windows(2).map(|w| (w[0], w[1])).collect(),
+                points: wire.vertices.clone(),
+                ..WireGroup::default()
+            })
+        })
+        .collect::<Result<_, _>>()?;
+
+    let mut union = UnionFind::new(groups.len());
+    for first in 0..groups.len() {
+        for second in (first + 1)..groups.len() {
+            let connects = groups[first]
+                .segments
+                .iter()
+                .any(|&(a, b)| endpoint_on_segments(a, b, &groups[second].segments))
+                || groups[second]
+                    .segments
+                    .iter()
+                    .any(|&(a, b)| endpoint_on_segments(a, b, &groups[first].segments));
+            if connects {
+                union.union(first, second);
+            }
         }
-        for window in wire.vertices.windows(2) {
-            let first = group_for_point(&mut groups, window[0]);
-            let second = group_for_point(&mut groups, window[1]);
-            merge_groups(&mut groups, first, second);
+    }
+
+    for junction in &input.junctions {
+        let containing: Vec<_> = groups
+            .iter()
+            .enumerate()
+            .filter(|(_, group)| point_on_group(*junction, group))
+            .map(|(index, _)| index)
+            .collect();
+        for pair in containing.windows(2) {
+            union.union(pair[0], pair[1]);
         }
     }
 
     for (index, endpoint) in endpoints.iter().enumerate() {
-        let Some(pin) = pins.get(index) else {
-            continue;
-        };
+        let pin = &pins[index];
         if input.no_connects.contains(&endpoint.location()) {
             continue;
         }
-        if let Some(group) = groups
-            .iter_mut()
-            .find(|group| group.contains(endpoint.location()))
-        {
-            group.endpoint_ids.push(endpoint.id());
+        if let Some(group) = group_for_point(&mut union, &groups, endpoint.location()) {
+            groups[group].endpoint_ids.push(endpoint.id());
+        } else {
+            diagnostics.push(Diagnostic::warning(
+                format!("pin '{}' is not connected to a wire", pin.number()),
+                Some(pin.source_location().clone()),
+            ));
         }
-        let _ = pin;
     }
 
-    let mut label_groups = Vec::<(String, usize)>::new();
+    let mut named_groups = HashMap::<String, usize>::new();
     for label in &input.labels {
-        let endpoint_id = EndpointId::from_raw(endpoint_counter);
-        endpoint_counter += 1;
+        let endpoint_id =
+            EndpointId::from_raw(stable_id(input.document, &format!("label:{}", label.id)));
         let source = SourceLocation::new(input.document, label.id.clone(), label.location);
-        let endpoint = Endpoint::named(
+        endpoints.push(Endpoint::named(
             endpoint_id,
             EndpointKind::Label {
                 name: label.name.clone(),
             },
+            source.clone(),
+        ));
+        attach_named_endpoint(
+            &mut union,
+            &mut groups,
+            &mut named_groups,
+            endpoint_id,
+            &label.name,
+            label.location,
+            &mut diagnostics,
             source,
+            input.document,
         );
-        endpoints.push(endpoint);
-        if let Some(group_index) = groups
-            .iter()
-            .position(|group| group.contains(label.location))
-        {
-            if let Some((_, previous_index)) =
-                label_groups.iter().find(|(name, _)| name == &label.name)
-            {
-                merge_groups(&mut groups, group_index, *previous_index);
-            } else {
-                label_groups.push((label.name.clone(), group_index));
-            }
-            let group_index = canonical_group(&groups, group_index);
-            groups[group_index].endpoint_ids.push(endpoint_id);
-            groups[group_index].label_names.push(label.name.clone());
-        }
     }
 
     for power in &input.power_objects {
-        let endpoint_id = EndpointId::from_raw(endpoint_counter);
-        endpoint_counter += 1;
+        let endpoint_id =
+            EndpointId::from_raw(stable_id(input.document, &format!("power:{}", power.id)));
         let source = SourceLocation::new(input.document, power.id.clone(), power.location);
         endpoints.push(Endpoint::named(
             endpoint_id,
             EndpointKind::Power {
                 name: power.name.clone(),
             },
-            source,
+            source.clone(),
         ));
-        if let Some(group_index) = groups
-            .iter()
-            .position(|group| group.contains(power.location))
-        {
-            groups[group_index].endpoint_ids.push(endpoint_id);
-            groups[group_index].label_names.push(power.name.clone());
+        attach_named_endpoint(
+            &mut union,
+            &mut groups,
+            &mut named_groups,
+            endpoint_id,
+            &power.name,
+            power.location,
+            &mut diagnostics,
+            source,
+            input.document,
+        );
+    }
+
+    for port in &input.ports {
+        let endpoint_id =
+            EndpointId::from_raw(stable_id(input.document, &format!("port:{}", port.id)));
+        let source = SourceLocation::new(input.document, port.id.clone(), port.location);
+        endpoints.push(Endpoint::named(
+            endpoint_id,
+            EndpointKind::Port {
+                name: port.name.clone(),
+            },
+            source.clone(),
+        ));
+        attach_named_endpoint(
+            &mut union,
+            &mut groups,
+            &mut named_groups,
+            endpoint_id,
+            &port.name,
+            port.location,
+            &mut diagnostics,
+            source,
+            input.document,
+        );
+    }
+
+    for symbol in &input.sheet_symbols {
+        for entry_name in &symbol.entry_names {
+            let endpoint_id = EndpointId::from_raw(stable_id(
+                input.document,
+                &format!("entry:{}:{}", symbol.id, entry_name),
+            ));
+            let source = SourceLocation::new(
+                input.document,
+                format!("{}:{entry_name}", symbol.id),
+                symbol.location,
+            );
+            endpoints.push(Endpoint::named(
+                endpoint_id,
+                EndpointKind::SheetEntry {
+                    name: entry_name.clone(),
+                },
+                source.clone(),
+            ));
+            attach_named_endpoint(
+                &mut union,
+                &mut groups,
+                &mut named_groups,
+                endpoint_id,
+                entry_name,
+                symbol.location,
+                &mut diagnostics,
+                source,
+                input.document,
+            );
         }
     }
 
+    for unsupported in &input.unsupported {
+        diagnostics.push(Diagnostic::warning(
+            format!(
+                "connectivity record '{}' is not yet supported",
+                unsupported.kind
+            ),
+            unsupported
+                .location
+                .map(|point| SourceLocation::new(input.document, unsupported.id.clone(), point)),
+        ));
+    }
+
     for bus in &input.buses {
+        let Some(point) = bus.vertices.first().copied() else {
+            return Err(BuildError {
+                document: input.document,
+                object: bus.id.clone(),
+                reason: "bus must contain at least one vertex".to_owned(),
+            });
+        };
         diagnostics.push(Diagnostic::warning(
             format!(
                 "bus '{}' retained as a grouped relation; scalar members are deferred",
                 bus.id
             ),
-            Some(SourceLocation::new(
-                input.document,
-                bus.id.clone(),
-                bus.vertices[0],
-            )),
+            Some(SourceLocation::new(input.document, bus.id.clone(), point)),
         ));
     }
 
+    let mut aggregate = HashMap::<usize, WireGroup>::new();
+    for (index, group) in groups.into_iter().enumerate() {
+        let root = union.find(index);
+        let destination = aggregate.entry(root).or_default();
+        destination.endpoint_ids.extend(group.endpoint_ids);
+        destination.names.extend(group.names);
+    }
+
     let mut nets = Vec::new();
-    let mut net_counter = 1u64;
-    for group in groups {
+    for (group_index, (_, group)) in aggregate.into_iter().enumerate() {
         if group.endpoint_ids.is_empty() {
             continue;
         }
-        let name = group.label_names.first().cloned();
-        let net_id = crate::NetId::from_raw(net_counter);
-        net_counter += 1;
+        let net_id =
+            crate::NetId::from_raw(stable_id(input.document, &format!("net:{group_index}")));
+        let name = group.names.first().cloned();
         nets.push(Net::new(net_id, name, group.endpoint_ids.clone()));
         for pair in group.endpoint_ids.windows(2) {
             relations.push(Relation {
-                id: crate::RelationId::from_raw(net_counter),
+                id: crate::RelationId::from_raw(stable_id(
+                    input.document,
+                    &format!("relation:{}:{}", pair[0].raw(), pair[1].raw()),
+                )),
                 kind: RelationKind::Wire,
                 from: pair[0],
                 to: pair[1],
             });
-            net_counter += 1;
         }
     }
 
@@ -272,36 +453,84 @@ pub fn build_design(input: BuildInput) -> Result<Design, BuildError> {
     ))
 }
 
-fn group_for_point(groups: &mut Vec<PointGroup>, point: CoordPoint) -> usize {
-    if let Some(index) = groups.iter().position(|group| group.contains(point)) {
-        return index;
-    }
-    groups.push(PointGroup {
-        points: vec![point],
-        endpoint_ids: Vec::new(),
-        label_names: Vec::new(),
-    });
-    groups.len() - 1
-}
-
-fn canonical_group(groups: &[PointGroup], mut index: usize) -> usize {
-    while index >= groups.len() {
-        index = groups.len() - 1;
-    }
-    index
-}
-
-fn merge_groups(groups: &mut Vec<PointGroup>, first: usize, second: usize) {
-    if first == second {
+fn attach_named_endpoint(
+    union: &mut UnionFind,
+    groups: &mut [WireGroup],
+    named_groups: &mut HashMap<String, usize>,
+    endpoint: EndpointId,
+    name: &str,
+    point: CoordPoint,
+    diagnostics: &mut Vec<Diagnostic>,
+    source: SourceLocation,
+    document: DocumentId,
+) {
+    let Some(group) = group_for_point(union, groups, point) else {
+        diagnostics.push(Diagnostic::warning(
+            format!("named endpoint '{name}' is not connected to a wire"),
+            Some(source),
+        ));
         return;
-    }
-    let (keep, remove) = if first < second {
-        (first, second)
-    } else {
-        (second, first)
     };
-    let removed = groups.remove(remove);
-    groups[keep].points.extend(removed.points);
-    groups[keep].endpoint_ids.extend(removed.endpoint_ids);
-    groups[keep].label_names.extend(removed.label_names);
+    if let Some(previous) = named_groups.get(name).copied() {
+        union.union(previous, group);
+    } else {
+        named_groups.insert(name.to_owned(), group);
+    }
+    let root = union.find(group);
+    groups[root].endpoint_ids.push(endpoint);
+    groups[root].names.push(name.to_owned());
+    let _ = document;
+}
+
+fn group_for_point(
+    union: &mut UnionFind,
+    groups: &[WireGroup],
+    point: CoordPoint,
+) -> Option<usize> {
+    groups
+        .iter()
+        .enumerate()
+        .find(|(_, group)| point_on_group(point, group))
+        .map(|(index, _)| union.find(index))
+}
+
+fn point_on_group(point: CoordPoint, group: &WireGroup) -> bool {
+    group.points.contains(&point)
+        || group
+            .segments
+            .iter()
+            .any(|&(first, second)| point_on_segment(point, first, second))
+}
+
+fn endpoint_on_segments(
+    first: CoordPoint,
+    second: CoordPoint,
+    segments: &[(CoordPoint, CoordPoint)],
+) -> bool {
+    segments
+        .iter()
+        .any(|&(a, b)| point_on_segment(first, a, b) || point_on_segment(second, a, b))
+}
+
+fn point_on_segment(point: CoordPoint, first: CoordPoint, second: CoordPoint) -> bool {
+    let px = i64::from(point.x.raw());
+    let py = i64::from(point.y.raw());
+    let ax = i64::from(first.x.raw());
+    let ay = i64::from(first.y.raw());
+    let bx = i64::from(second.x.raw());
+    let by = i64::from(second.y.raw());
+    let cross = (px - ax) * (by - ay) - (py - ay) * (bx - ax);
+    if cross != 0 {
+        return false;
+    }
+    px.min(bx) <= px && px <= px.max(bx) && py.min(by) <= py && py <= py.max(by)
+}
+
+pub fn stable_id(document: DocumentId, object: &str) -> u64 {
+    let mut hash = 2_166_136_261u64 ^ document.raw();
+    for byte in object.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    hash.max(1)
 }

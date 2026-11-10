@@ -14,7 +14,16 @@ pub struct RuneApp {
 
 impl Default for RuneApp {
     fn default() -> Self {
-        let Some(path) = std::env::args().nth(1) else {
+        let path = std::env::args().skip(1).find(|argument| {
+            Path::new(argument)
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| {
+                    extension.eq_ignore_ascii_case("prjpcb")
+                        || extension.eq_ignore_ascii_case("schdoc")
+                })
+        });
+        let Some(path) = path else {
             return Self {
                 core: None,
                 status: "Ready; pass a .PrjPcb or .SchDoc path as the first argument".to_owned(),

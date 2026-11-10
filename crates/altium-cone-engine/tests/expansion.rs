@@ -95,3 +95,29 @@ fn undo_replays_shared_branch_without_duplicate_nodes() {
     cone.expand_net(NetId::from_raw(1)).expect("re-expand net");
     assert_eq!(cone.view(), expanded);
 }
+
+#[test]
+fn net_seed_exposes_net_frontier_and_expands() {
+    let mut cone =
+        ConeState::new(Arc::new(design()), Seed::Net(NetId::from_raw(1))).expect("net seed exists");
+    assert!(cone.view().frontier.iter().any(|target| {
+        matches!(target, altium_cone_engine::ConeTarget::Net(net) if *net == NetId::from_raw(1))
+    }));
+    cone.expand_net(NetId::from_raw(1))
+        .expect("expand seeded net");
+    assert!(
+        cone.view()
+            .nodes
+            .contains(&ConeNode::Endpoint(EndpointId::from_raw(2)))
+    );
+}
+
+#[test]
+fn expansion_rejects_endpoint_outside_visible_cone() {
+    let mut cone =
+        ConeState::new(Arc::new(design()), Seed::Pin(PinId::from_raw(1))).expect("pin seed exists");
+    assert!(matches!(
+        cone.expand(EndpointId::from_raw(2)),
+        Err(altium_cone_engine::ConeError::NotVisible)
+    ));
+}

@@ -92,8 +92,23 @@ fn load_prjpcb_project(path: &Path) -> Result<LoadedProject, LoadError> {
     })?;
     let mut inputs = Vec::new();
     let mut documents = Vec::new();
+    let mut diagnostics = Vec::new();
     for document_path in project.document_paths() {
         let document_path = normalize_document_path(path, document_path);
+        let is_schematic = document_path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("schdoc"));
+        if !is_schematic {
+            diagnostics.push(Diagnostic::warning(
+                format!(
+                    "skipping non-schematic project document '{}'",
+                    document_path.display()
+                ),
+                None,
+            ));
+            continue;
+        }
         if !document_path.is_file() {
             return Err(LoadError::MissingDocument {
                 project: path.to_path_buf(),
@@ -109,7 +124,7 @@ fn load_prjpcb_project(path: &Path) -> Result<LoadedProject, LoadError> {
         });
     }
     let design = build_project(ProjectInput { documents: inputs })?;
-    let diagnostics = design.diagnostics().to_vec();
+    diagnostics.extend_from_slice(design.diagnostics());
     Ok(LoadedProject {
         project_path: path.to_path_buf(),
         design: Arc::new(design),

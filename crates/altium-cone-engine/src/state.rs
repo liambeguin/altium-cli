@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use altium_connectivity::{Design, EndpointId, EndpointKind, NetId, PinId};
 
-use crate::view::{ConeEdge, ConeNode, ConeView};
+use crate::relation::relation_kind;
+use crate::view::{ConeEdge, ConeLocation, ConeNode, ConeTarget, ConeView};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Seed {
@@ -26,6 +27,8 @@ pub enum ConeError {
     MissingEndpoint(EndpointId),
     #[error("net {0} does not exist in the design")]
     MissingExpansionNet(NetId),
+    #[error("expansion target is not visible in the current cone")]
+    NotVisible,
     #[error("cone expansion history is empty")]
     EmptyHistory,
 }
@@ -57,15 +60,16 @@ impl ConeState {
     }
 
     pub fn expand(&mut self, endpoint: EndpointId) -> Result<ExpansionResult, ConeError> {
-        let endpoint_data = self
-            .design
+        self.design
             .endpoint(endpoint)
             .ok_or(ConeError::MissingEndpoint(endpoint))?;
+        if !self.view().nodes.contains(&ConeNode::Endpoint(endpoint)) {
+            return Err(ConeError::NotVisible);
+        }
         let already_expanded = self.history.contains(&Expansion::Endpoint(endpoint));
         if !already_expanded {
             self.history.push(Expansion::Endpoint(endpoint));
         }
-        let _ = endpoint_data;
         Ok(ExpansionResult {
             changed: !already_expanded,
             view: self.view(),
@@ -75,6 +79,9 @@ impl ConeState {
     pub fn expand_net(&mut self, net: NetId) -> Result<ExpansionResult, ConeError> {
         if self.design.net(net).is_none() {
             return Err(ConeError::MissingExpansionNet(net));
+        }
+        if !self.view().nodes.contains(&ConeNode::Net(net)) {
+            return Err(ConeError::NotVisible);
         }
         let already_expanded = self.history.contains(&Expansion::Net(net));
         if !already_expanded {
@@ -108,15 +115,34 @@ impl ConeState {
         for expansion in &self.history {
             match *expansion {
                 Expansion::Endpoint(endpoint) => {
-                    let Some(net) = self.design.net_for_endpoint(endpoint) else {
-                        continue;
-                    };
-                    let net_node = ConeNode::Net(net.id());
-                    push_node(&mut view.nodes, net_node.clone());
-                    view.edges.push(ConeEdge {
-                        from: ConeNode::Endpoint(endpoint),
-                        to: net_node,
-                    });
+                    if let Some(net) = self.design.net_for_endpoint(endpoint) {
+                        let net_node = ConeNode::Net(net.id());
+                        push_node(&mut view.nodes, net_node.clone());
+                        view.edges.push(ConeEdge {
+                            from: ConeNode::Endpoint(endpoint),
+                            to: net_node,
+                            relation: relation_kind(self.design.endpoint(endpoint)),
+                        });
+                    }
+                    for relation in self
+                        .design
+                        .relations()
+                        .iter()
+                        .filter(|relation| relation.from == endpoint || relation.to == endpoint)
+                    {
+                        let other = if relation.from == endpoint {
+                            relation.to
+                        } else {
+                            relation.from
+                        };
+                        let other_node = ConeNode::Endpoint(other);
+                        push_node(&mut view.nodes, other_node.clone());
+                        view.edges.push(ConeEdge {
+                            from: ConeNode::Endpoint(endpoint),
+                            to: other_node,
+                            relation: relation.kind,
+                        });
+                    }
                 }
                 Expansion::Net(net) => {
                     let Some(net_data) = self.design.net(net) else {
@@ -129,6 +155,7 @@ impl ConeState {
                         view.edges.push(ConeEdge {
                             from: net_node.clone(),
                             to: endpoint_node,
+                            relation: relation_kind(self.design.endpoint(endpoint)),
                         });
                     }
                 }
@@ -137,6 +164,16 @@ impl ConeState {
 
         view.edges.sort_by_key(edge_key);
         view.edges.dedup();
+        for node in &view.nodes {
+            if let ConeNode::Endpoint(endpoint) = node
+                && let Some(data) = self.design.endpoint(*endpoint)
+            {
+                view.locations.push(ConeLocation {
+                    node: node.clone(),
+                    source: data.source_location().clone(),
+                });
+            }
+        }
         view.frontier = self.frontier(&view);
         view
     }
@@ -150,14 +187,20 @@ impl ConeState {
             })
     }
 
-    fn frontier(&self, view: &ConeView) -> Vec<EndpointId> {
+    fn frontier(&self, view: &ConeView) -> Vec<ConeTarget> {
         view.nodes
             .iter()
             .filter_map(|node| match node {
-                ConeNode::Endpoint(endpoint) => Some(*endpoint),
-                ConeNode::Net(_) => None,
+                ConeNode::Endpoint(endpoint)
+                    if !self.history.contains(&Expansion::Endpoint(*endpoint)) =>
+                {
+                    Some(ConeTarget::Endpoint(*endpoint))
+                }
+                ConeNode::Net(net) if !self.history.contains(&Expansion::Net(*net)) => {
+                    Some(ConeTarget::Net(*net))
+                }
+                _ => None,
             })
-            .filter(|endpoint| !self.history.contains(&Expansion::Endpoint(*endpoint)))
             .collect()
     }
 }

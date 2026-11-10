@@ -45,8 +45,10 @@ pub enum ContextAction {
 pub enum Command {
     AddNewCone(Seed),
     Expand(EndpointId),
+    ExpandNet(NetId),
     UndoExpansion,
     FocusSource(SourceLocation),
+    ActivateTab(TabId),
     CloseTab(TabId),
 }
 
@@ -160,6 +162,14 @@ impl AppState {
                     .expand(endpoint)?;
                 Ok(Effect::UpdatedCone(cone_id))
             }
+            Command::ExpandNet(net) => {
+                let cone_id = self.active_cone_id().ok_or(AppError::NoActiveCone)?;
+                self.cones
+                    .get_mut(&cone_id)
+                    .ok_or(AppError::MissingTab(self.active_tab.unwrap()))?
+                    .expand_net(net)?;
+                Ok(Effect::UpdatedCone(cone_id))
+            }
             Command::UndoExpansion => {
                 let cone_id = self.active_cone_id().ok_or(AppError::NoActiveCone)?;
                 self.cones
@@ -169,8 +179,23 @@ impl AppState {
                 Ok(Effect::UpdatedCone(cone_id))
             }
             Command::FocusSource(location) => {
-                self.selected_source = Some(location);
+                self.selected_source = Some(location.clone());
+                if let Some((tab_id, _)) = self
+                    .tabs
+                    .iter()
+                    .find(|(_, tab)| matches!(tab, Tab::Source(document) if *document == location.document()))
+                {
+                    self.active_tab = Some(*tab_id);
+                }
                 Ok(Effect::FocusedSource)
+            }
+            Command::ActivateTab(tab_id) => {
+                if self.tabs.iter().any(|(id, _)| *id == tab_id) {
+                    self.active_tab = Some(tab_id);
+                    Ok(Effect::Noop)
+                } else {
+                    Err(AppError::MissingTab(tab_id))
+                }
             }
             Command::CloseTab(tab_id) => {
                 let index = self

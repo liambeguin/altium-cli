@@ -1,10 +1,9 @@
-use altium_viewer_core::{ContextAction, SourceObjectId, Tab};
+use altium_viewer_core::{Command, Tab};
 use rune::tok::theme;
 use rune::{El, col, el, text};
 
 use crate::app::RuneApp;
 use crate::cone_view::render_cone;
-use crate::context_menu::context_menu_for;
 use crate::source_view::render_source_scene;
 
 pub fn build_layout(state: &RuneApp) -> El {
@@ -20,6 +19,39 @@ pub fn build_layout(state: &RuneApp) -> El {
         .h(48.0)
         .fill(colors.card)
         .child(text("ALTIUM CONE EXPLORER").color(colors.text));
+    let tabs = state
+        .core
+        .as_ref()
+        .map(|core| {
+            let active = core.active_tab().map(|(id, _)| id);
+            let mut bar = col().w_full().h(38.0).gap(4.0);
+            for (tab_id, tab) in core.tabs() {
+                let label = match tab {
+                    Tab::Source(document) => format!("Source {document}"),
+                    Tab::Cone(cone) => format!("Cone {cone:?}"),
+                };
+                let command = Command::ActivateTab(tab_id);
+                bar = bar.child(
+                    el().w_full()
+                        .h(30.0)
+                        .fill(if Some(tab_id) == active {
+                            colors.indicator
+                        } else {
+                            colors.card
+                        })
+                        .child(text(label).color(colors.text))
+                        .on_press(move |state: &mut RuneApp| {
+                            if let Some(core) = state.core.as_mut() {
+                                if let Err(error) = core.dispatch(command.clone()) {
+                                    state.status = error.to_string();
+                                }
+                            }
+                        }),
+                );
+            }
+            bar
+        })
+        .unwrap_or_else(|| col().h(0.0));
     let content = state
         .core
         .as_ref()
@@ -45,15 +77,6 @@ pub fn build_layout(state: &RuneApp) -> El {
                     .unwrap_or_else(|| col().child(text("Source document is unavailable"))),
             },
         );
-    let context_menu = state
-        .core
-        .as_ref()
-        .and_then(|core| core.project().design.pins().next())
-        .map(|pin| {
-            context_menu_for(&[ContextAction::AddToNewCone(altium_cone_engine::Seed::Pin(
-                pin.id(),
-            ))])
-        });
     let body = col()
         .w_full()
         .h_full()
@@ -63,7 +86,7 @@ pub fn build_layout(state: &RuneApp) -> El {
         .child(text("Open a .PrjPcb or .SchDoc project").color(colors.text))
         .child(text(project_status).color(colors.text_secondary))
         .child(text(status).color(colors.text_secondary))
-        .child(context_menu.unwrap_or_else(|| col().child(text("No context actions"))))
+        .child(tabs)
         .child(content);
     col()
         .w_full()
@@ -71,9 +94,4 @@ pub fn build_layout(state: &RuneApp) -> El {
         .fill(colors.bg)
         .child(header)
         .child(body)
-}
-
-#[allow(dead_code)]
-fn _source_object_for_pin(pin: altium_connectivity::PinId) -> SourceObjectId {
-    SourceObjectId::Pin(pin)
 }

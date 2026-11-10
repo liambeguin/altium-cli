@@ -370,7 +370,37 @@ impl Design {
         &self.diagnostics
     }
 
-    pub(crate) fn merge(&mut self, other: Self) {
+    pub(crate) fn add_relation(&mut self, relation: Relation) {
+        self.relations.push(relation);
+    }
+
+    pub(crate) fn add_diagnostic(&mut self, diagnostic: crate::Diagnostic) {
+        self.diagnostics.push(diagnostic);
+    }
+
+    pub(crate) fn try_merge(&mut self, other: Self) -> Result<(), crate::BuildError> {
+        let document = other.documents.keys().next().copied().unwrap_or_default();
+        if other
+            .documents
+            .keys()
+            .any(|id| self.documents.contains_key(id))
+            || other
+                .components
+                .keys()
+                .any(|id| self.components.contains_key(id))
+            || other.pins.keys().any(|id| self.pins.contains_key(id))
+            || other
+                .endpoints
+                .keys()
+                .any(|id| self.endpoints.contains_key(id))
+            || other.nets.keys().any(|id| self.nets.contains_key(id))
+        {
+            return Err(crate::BuildError {
+                document,
+                object: "design merge".to_owned(),
+                reason: "normalized identifier collides with an existing document".to_owned(),
+            });
+        }
         self.documents.extend(other.documents);
         self.components.extend(other.components);
         self.pins.extend(other.pins);
@@ -378,5 +408,6 @@ impl Design {
         self.nets.extend(other.nets);
         self.relations.extend(other.relations);
         self.diagnostics.extend(other.diagnostics);
+        Ok(())
     }
 }

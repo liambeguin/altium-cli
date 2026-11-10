@@ -32,8 +32,12 @@ UI-independent cone engine, and viewer-core tab/command state are implemented;
 the Rune viewer scaffold now builds on pinned revision
 `b73010b85b451ad687a7189d347dd8875fb91e24`; source-scene/cone rendering,
 secondary-click seed actions, initial tab presentation, and the headless
-`altium nets` connectivity summary are implemented. Full hierarchy and
-pixel-faithful schematic rendering remain limited by the current first pass.
+`altium nets` connectivity summary are implemented. Review fixes now cover
+stable document-scoped IDs, midpoint/T-junction topology, repeated labels,
+no-connect handling, project filtering, visible cone frontier expansion,
+relation provenance, native Rune context menus, and fallible Rune startup.
+Repeated-sheet instance identity and pixel-faithful schematic rendering remain
+limited by the current first pass.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 

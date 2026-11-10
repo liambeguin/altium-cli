@@ -4,6 +4,7 @@ use rune::tok::theme;
 use rune::{El, col, el, text};
 
 use crate::app::RuneApp;
+use crate::context_menu::context_menu_for;
 
 pub type RuneCanvas = El;
 #[allow(dead_code)]
@@ -83,14 +84,20 @@ pub fn render_source_scene(scene: &SourceScene, _selection: Option<SourceObjectI
                         }
                     }
                 })
-                .on_secondary_press(move |state: &mut RuneApp, _, _| {
-                    if let Some(core) = state.core.as_mut() {
-                        if let Err(error) = core.dispatch(Command::AddNewCone(seed)) {
-                            state.status = error.to_string();
-                        } else {
-                            state.status = "Cone action: Add to new cone view".to_owned();
+                .on_secondary_press(move |_state: &mut RuneApp, press, tx| {
+                    let menu =
+                        context_menu_for(&[altium_viewer_core::ContextAction::AddToNewCone(seed)]);
+                    tx.popup_menu(menu, press, move |state: &mut RuneApp, picked, _| {
+                        if picked == Some("add-new-cone") {
+                            if let Some(core) = state.core.as_mut() {
+                                if let Err(error) = core.dispatch(Command::AddNewCone(seed)) {
+                                    state.status = error.to_string();
+                                } else {
+                                    state.status = "Cone opened from context menu".to_owned();
+                                }
+                            }
                         }
-                    }
+                    });
                 });
         }
         canvas = canvas.child(row);

@@ -85,6 +85,13 @@ fn load_design(path: &Path) -> Result<Design> {
                     .parent()
                     .unwrap_or_else(|| Path::new("."))
                     .join(document_path.replace('\\', "/"));
+                let is_schematic = document_path
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("schdoc"));
+                if !is_schematic {
+                    continue;
+                }
                 if !document_path.is_file() {
                     bail!(
                         "project '{}' references missing schematic '{}'",
