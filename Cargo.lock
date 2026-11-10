@@ -192,6 +192,7 @@ dependencies = [
 name = "altium-viewer-core"
 version = "0.2.0"
 dependencies = [
+ "altium-cone-engine",
  "altium-connectivity",
  "altium-format",
  "altium-format-types",
