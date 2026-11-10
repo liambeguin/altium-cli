@@ -1,0 +1,16 @@
+[package]
+name = "altium-cone-engine"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+altium-connectivity = { version = "0.2.0", path = "../altium-connectivity" }
+thiserror = "2.0.17"
+
+[dev-dependencies]
+altium-format-types = { version = "0.2.0", path = "../altium-format-types" }

@@ -27,8 +27,9 @@ implementation separates `altium-connectivity`, `altium-cone-engine`, and
 `altium-viewer-core` from the `altium-cone-viewer` Rune application. Initial
 work targets normalized connectivity and a Linux desktop viewer; proprietary
 Altium fixtures are not committed. The connectivity model, structured
-SchDoc adapter, project loader, and UI-neutral source scene are implemented;
-cone traversal and Rune presentation remain in progress.
+SchDoc adapter, project loader, UI-neutral source scene, and deterministic
+UI-independent cone engine are implemented; Rune presentation remains in
+progress.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 

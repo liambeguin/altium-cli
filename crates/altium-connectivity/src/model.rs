@@ -352,6 +352,16 @@ impl Design {
         self.nets.values()
     }
 
+    pub fn endpoints(&self) -> impl Iterator<Item = &Endpoint> {
+        self.endpoints.values()
+    }
+
+    pub fn net_for_endpoint(&self, endpoint: EndpointId) -> Option<&Net> {
+        self.nets
+            .values()
+            .find(|net| net.endpoints().contains(&endpoint))
+    }
+
     pub fn diagnostics(&self) -> &[crate::Diagnostic] {
         &self.diagnostics
     }
