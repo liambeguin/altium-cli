@@ -30,8 +30,8 @@ Altium fixtures are not committed. The connectivity model, structured
 SchDoc adapter, project loader, UI-neutral source scene, deterministic
 UI-independent cone engine, and viewer-core tab/command state are implemented;
 the Rune viewer scaffold now builds on pinned revision
-`b73010b85b451ad687a7189d347dd8875fb91e24`; schematic interaction remains in
-progress.
+`b73010b85b451ad687a7189d347dd8875fb91e24`; source-scene/cone rendering,
+secondary-click seed actions, and initial tab presentation are implemented.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 

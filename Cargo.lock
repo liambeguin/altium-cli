@@ -152,6 +152,9 @@ dependencies = [
 name = "altium-cone-viewer"
 version = "0.2.0"
 dependencies = [
+ "altium-cone-engine",
+ "altium-connectivity",
+ "altium-format-types",
  "altium-viewer-core",
  "rune",
 ]

@@ -1,5 +1,8 @@
 mod app;
+mod cone_view;
+mod context_menu;
 mod layout;
+mod source_view;
 
 fn main() {
     rune::run(rune::AppSpec::<app::RuneApp> {

@@ -9,5 +9,8 @@ license = "Apache-2.0"
 workspace = true
 
 [dependencies]
+altium-connectivity = { version = "0.2.0", path = "../altium-connectivity" }
+altium-cone-engine = { version = "0.2.0", path = "../altium-cone-engine" }
+altium-format-types = { version = "0.2.0", path = "../altium-format-types" }
 altium-viewer-core = { version = "0.2.0", path = "../altium-viewer-core" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "b73010b85b451ad687a7189d347dd8875fb91e24" }

@@ -356,6 +356,10 @@ impl Design {
         self.endpoints.values()
     }
 
+    pub fn pins(&self) -> impl Iterator<Item = &Pin> {
+        self.pins.values()
+    }
+
     pub fn net_for_endpoint(&self, endpoint: EndpointId) -> Option<&Net> {
         self.nets
             .values()
