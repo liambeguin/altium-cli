@@ -20,6 +20,7 @@ pub use model::{
     RelationKind, SourceLocation,
 };
 pub use topology::{
-    BuildError, BuildInput, InputBus, InputComponent, InputLabel, InputPin, InputPower,
-    InputUnsupported, InputWire, ProjectInput, build_design, stable_id,
+    BuildError, BuildInput, FNV_OFFSET_BASIS, InputBus, InputComponent, InputLabel, InputPin,
+    InputPort, InputPower, InputSheetSymbol, InputUnsupported, InputWire, ProjectInput,
+    build_design, fnv1a_hash, stable_id,
 };

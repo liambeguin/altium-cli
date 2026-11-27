@@ -7,7 +7,7 @@ use crate::ids::{ComponentId, DocumentId, EndpointId, PinId};
 use crate::model::{Design, EndpointKind, Relation, RelationKind};
 use crate::topology::{
     BuildError, BuildInput, InputBus, InputComponent, InputLabel, InputPin, InputPort, InputPower,
-    InputSheetSymbol, InputWire, ProjectInput, build_design, stable_id,
+    InputSheetSymbol, InputUnsupported, InputWire, ProjectInput, build_design, stable_id,
 };
 
 pub fn design_from_sheet(
@@ -93,7 +93,56 @@ pub fn design_from_sheet(
             }),
             SheetObject::Junction(junction) => input.junctions.push(junction.location),
             SheetObject::NoConnect(no_connect) => input.no_connects.push(no_connect.location),
-            _ => {}
+            SheetObject::BusEntry(entry) => input.unsupported.push(InputUnsupported {
+                kind: "BusEntry".to_owned(),
+                id: entry.unique_id.clone(),
+                location: Some(entry.location),
+            }),
+            SheetObject::ParameterSet(set) => input.unsupported.push(InputUnsupported {
+                kind: "ParameterSet".to_owned(),
+                id: set.unique_id.clone(),
+                location: Some(set.location),
+            }),
+            SheetObject::Note(note) => input.unsupported.push(InputUnsupported {
+                kind: "Note".to_owned(),
+                id: note.unique_id.clone(),
+                location: Some(note.location),
+            }),
+            SheetObject::Probe(probe) => input.unsupported.push(InputUnsupported {
+                kind: "Probe".to_owned(),
+                id: probe.unique_id.clone(),
+                location: Some(probe.location),
+            }),
+            SheetObject::CompileMask(mask) => input.unsupported.push(InputUnsupported {
+                kind: "CompileMask".to_owned(),
+                id: mask.unique_id.clone(),
+                location: Some(mask.location),
+            }),
+            SheetObject::Blanket(blanket) => input.unsupported.push(InputUnsupported {
+                kind: "Blanket".to_owned(),
+                id: blanket.unique_id.clone(),
+                location: Some(blanket.location),
+            }),
+            SheetObject::Graphic(graphic) => input.unsupported.push(InputUnsupported {
+                kind: "Graphic".to_owned(),
+                id: graphic.unique_id().unwrap_or("<graphic>").to_owned(),
+                location: None,
+            }),
+            SheetObject::Parameter(parameter) => input.unsupported.push(InputUnsupported {
+                kind: "Parameter".to_owned(),
+                id: parameter.unique_id.clone(),
+                location: Some(parameter.location),
+            }),
+            SheetObject::HarnessConnector(connector) => input.unsupported.push(InputUnsupported {
+                kind: "HarnessConnector".to_owned(),
+                id: connector.unique_id.clone(),
+                location: Some(connector.location),
+            }),
+            SheetObject::SignalHarness(harness) => input.unsupported.push(InputUnsupported {
+                kind: "SignalHarness".to_owned(),
+                id: harness.unique_id.clone(),
+                location: harness.vertices.first().copied(),
+            }),
         }
     }
 

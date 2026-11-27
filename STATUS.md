@@ -19,7 +19,7 @@ altium-sync            (asset capture, snapshot-bound addresses/patches, library
 altium-cli             (CLI binary)
 ```
 
-## Schematic Cone Viewer (in progress, 2026-11-09)
+## Schematic Cone Viewer (Task 10 verification, 2026-11-26)
 
 The approved design for a read-only Rust/Rune schematic cone viewer is in
 `docs/superpowers/specs/2026-11-09-altium-cone-viewer-design.md`. The planned
@@ -36,8 +36,45 @@ secondary-click seed actions, initial tab presentation, and the headless
 stable document-scoped IDs, midpoint/T-junction topology, repeated labels,
 no-connect handling, project filtering, visible cone frontier expansion,
 relation provenance, native Rune context menus, and fallible Rune startup.
-Repeated-sheet instance identity and pixel-faithful schematic rendering remain
-limited by the current first pass.
+
+A second independent review (Task 10 step 4) found and fixed one correctness
+bug and two anti-goal violations: `point_on_segment`'s bounding-box check was
+tautological (compared a point's own coordinates against themselves instead
+of the segment's endpoints), so any point collinear with a wire's infinite
+line — regardless of distance from the drawn segment — was reported as
+connected; `design_from_sheet` and `SourceScene::from_sheet` silently dropped
+`SheetObject` variants they didn't model (`BusEntry`, `ParameterSet`, `Note`,
+`Probe`, `CompileMask`, `Blanket`, `Graphic`, `Parameter`,
+`HarnessConnector`, `SignalHarness`) instead of recording a diagnostic; and
+`InputPort`/`InputSheetSymbol` were not re-exported, which blocked writing
+the plan's required hierarchical-sheet-entry-ambiguity test. All three are
+fixed: the bounds check now compares against the segment's own endpoints
+(with a regression test for a far-away collinear point), unmodeled sheet
+objects now produce an `InputUnsupported`/`SourceObject::Unsupported`
+diagnostic placeholder instead of vanishing, and `crates/altium-connectivity/
+tests/project.rs` exercises unambiguous, ambiguous, and missing
+hierarchical sheet-entry-to-port binding against hand-built `SchDocSheet`
+values. The three independently copy-pasted FNV-1a hash implementations
+(`stable_id`, and the two `document_id` helpers in `altium-viewer-core` and
+`altium-cli`) now share one `fnv1a_hash`/`FNV_OFFSET_BASIS` definition in
+`altium-connectivity`.
+
+Known, accepted limitations: repeated sheet instances that reference the
+same source document collapse to the same `DocumentId` instead of distinct
+per-instance identity (document IDs are a hash of the resolved file path);
+schematic rendering is a diagnostic row list, not a geometric pan/zoom
+canvas, so `hit_test_source`/pan/zoom/fit-to-content are unused and only pin
+rows (not net-bearing rows such as labels/power/ports) carry the "Add to new
+cone view" context action, even though `AppState::context_actions` already
+supports `SourceObjectId::Net`; no-connect
+suppression is only applied to pin endpoints, not labels/power/ports at the
+same point; and `altium-cli`'s `nets` command duplicates
+`altium-viewer-core`'s project-loading logic rather than depending on it
+(intentional today to keep the CLI's dependency surface minimal, but a
+drift risk worth revisiting). None of these were introduced by this pass;
+they are tracked here for the next iteration. `rustfmt`/`rustup` are not
+installed in this environment, so `cargo fmt --all -- --check` could not be
+run as part of verification.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 

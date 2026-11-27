@@ -555,14 +555,26 @@ fn point_on_segment(point: CoordPoint, first: CoordPoint, second: CoordPoint) ->
     if cross != 0 {
         return false;
     }
-    px.min(bx) <= px && px <= px.max(bx) && py.min(by) <= py && py <= py.max(by)
+    ax.min(bx) <= px && px <= ax.max(bx) && ay.min(by) <= py && py <= ay.max(by)
 }
 
-pub fn stable_id(document: DocumentId, object: &str) -> u64 {
-    let mut hash = 2_166_136_261u64 ^ document.raw();
-    for byte in object.as_bytes() {
+/// FNV-1a offset basis, shared by every stable-ID derivation in this workspace
+/// so document/endpoint/net identifiers and path-derived document IDs cannot
+/// drift from independently copy-pasted constants.
+pub const FNV_OFFSET_BASIS: u64 = 2_166_136_261;
+
+/// One step of the FNV-1a hash, exposed so callers that need a stable ID from
+/// bytes not already covered by [`stable_id`] (for example a document path)
+/// use the same algorithm instead of reimplementing it.
+pub fn fnv1a_hash(seed: u64, bytes: &[u8]) -> u64 {
+    let mut hash = seed;
+    for byte in bytes {
         hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(16_777_619);
     }
-    hash.max(1)
+    hash
+}
+
+pub fn stable_id(document: DocumentId, object: &str) -> u64 {
+    fnv1a_hash(FNV_OFFSET_BASIS ^ document.raw(), object.as_bytes()).max(1)
 }

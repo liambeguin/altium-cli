@@ -120,12 +120,11 @@ fn load_design(path: &Path) -> Result<Design> {
 }
 
 fn document_id(path: &Path) -> u64 {
-    let mut hash = 2_166_136_261u64;
-    for byte in path.to_string_lossy().as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(16_777_619);
-    }
-    hash.max(1)
+    altium_connectivity::fnv1a_hash(
+        altium_connectivity::FNV_OFFSET_BASIS,
+        path.to_string_lossy().as_bytes(),
+    )
+    .max(1)
 }
 
 #[cfg(test)]

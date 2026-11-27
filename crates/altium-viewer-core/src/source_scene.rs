@@ -54,6 +54,11 @@ pub enum SourceObject {
         id: String,
         location: CoordPoint,
     },
+    Unsupported {
+        kind: String,
+        id: String,
+        location: Option<CoordPoint>,
+    },
 }
 
 impl SourceScene {
@@ -113,7 +118,63 @@ impl SourceScene {
                     id: no_connect.unique_id.clone(),
                     location: no_connect.location,
                 }),
-                _ => {}
+                SheetObject::Bus(bus) => objects.push(SourceObject::Unsupported {
+                    kind: "Bus".to_owned(),
+                    id: bus.unique_id.clone(),
+                    location: bus.vertices.first().copied(),
+                }),
+                SheetObject::BusEntry(entry) => objects.push(SourceObject::Unsupported {
+                    kind: "BusEntry".to_owned(),
+                    id: entry.unique_id.clone(),
+                    location: Some(entry.location),
+                }),
+                SheetObject::ParameterSet(set) => objects.push(SourceObject::Unsupported {
+                    kind: "ParameterSet".to_owned(),
+                    id: set.unique_id.clone(),
+                    location: Some(set.location),
+                }),
+                SheetObject::Note(note) => objects.push(SourceObject::Unsupported {
+                    kind: "Note".to_owned(),
+                    id: note.unique_id.clone(),
+                    location: Some(note.location),
+                }),
+                SheetObject::Probe(probe) => objects.push(SourceObject::Unsupported {
+                    kind: "Probe".to_owned(),
+                    id: probe.unique_id.clone(),
+                    location: Some(probe.location),
+                }),
+                SheetObject::CompileMask(mask) => objects.push(SourceObject::Unsupported {
+                    kind: "CompileMask".to_owned(),
+                    id: mask.unique_id.clone(),
+                    location: Some(mask.location),
+                }),
+                SheetObject::Blanket(blanket) => objects.push(SourceObject::Unsupported {
+                    kind: "Blanket".to_owned(),
+                    id: blanket.unique_id.clone(),
+                    location: Some(blanket.location),
+                }),
+                SheetObject::Graphic(graphic) => objects.push(SourceObject::Unsupported {
+                    kind: "Graphic".to_owned(),
+                    id: graphic.unique_id().unwrap_or("<graphic>").to_owned(),
+                    location: None,
+                }),
+                SheetObject::Parameter(parameter) => objects.push(SourceObject::Unsupported {
+                    kind: "Parameter".to_owned(),
+                    id: parameter.unique_id.clone(),
+                    location: Some(parameter.location),
+                }),
+                SheetObject::HarnessConnector(connector) => {
+                    objects.push(SourceObject::Unsupported {
+                        kind: "HarnessConnector".to_owned(),
+                        id: connector.unique_id.clone(),
+                        location: Some(connector.location),
+                    })
+                }
+                SheetObject::SignalHarness(harness) => objects.push(SourceObject::Unsupported {
+                    kind: "SignalHarness".to_owned(),
+                    id: harness.unique_id.clone(),
+                    location: harness.vertices.first().copied(),
+                }),
             }
         }
         Self { document, objects }

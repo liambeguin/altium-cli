@@ -67,6 +67,13 @@ pub fn render_source_scene(scene: &SourceScene, _selection: Option<SourceObjectI
             SourceObject::NoConnect { id, location } => {
                 ("no-connect", format!("{id} @ {}", coordinate(location)))
             }
+            SourceObject::Unsupported { kind, id, location } => (
+                "unsupported",
+                match location {
+                    Some(location) => format!("{kind} {id} @ {}", coordinate(location)),
+                    None => format!("{kind} {id}"),
+                },
+            ),
         };
         let mut row = el()
             .size(520.0, 28.0)

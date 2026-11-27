@@ -286,6 +286,33 @@ fn stable_endpoint_id() -> u64 {
 }
 
 #[test]
+fn label_beyond_wire_extent_on_the_same_infinite_line_is_not_connected() {
+    let design = build_design(BuildInput {
+        document: DocumentId::from_raw(1),
+        name: "sheet".to_owned(),
+        wires: vec![InputWire {
+            id: "W1".to_owned(),
+            vertices: vec![point(0, 0), point(0, 10)],
+        }],
+        labels: vec![InputLabel {
+            id: "L1".to_owned(),
+            name: "FAR".to_owned(),
+            location: point(0, 1000),
+        }],
+        ..BuildInput::default()
+    })
+    .expect("valid topology");
+
+    assert_eq!(design.nets().count(), 0);
+    assert!(
+        design
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| diagnostic.message().contains("not connected to a wire"))
+    );
+}
+
+#[test]
 fn buses_are_retained_as_grouped_relations_without_scalar_members() {
     let design = build_design(BuildInput {
         document: DocumentId::from_raw(1),

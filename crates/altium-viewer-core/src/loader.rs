@@ -158,11 +158,10 @@ fn normalize_document_path(project: &Path, document: &str) -> PathBuf {
 }
 
 fn document_id(path: &Path) -> DocumentId {
-    let mut hash = 2_166_136_261u64;
-    for byte in path.to_string_lossy().as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(16_777_619);
-    }
+    let hash = altium_connectivity::fnv1a_hash(
+        altium_connectivity::FNV_OFFSET_BASIS,
+        path.to_string_lossy().as_bytes(),
+    );
     DocumentId::from_raw(hash.max(1))
 }
 
