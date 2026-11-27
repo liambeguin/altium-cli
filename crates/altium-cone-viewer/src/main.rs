@@ -1,6 +1,7 @@
 mod app;
 mod cone_view;
 mod context_menu;
+mod graph_layout;
 mod layout;
 mod source_view;
 

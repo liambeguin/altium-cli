@@ -53,6 +53,20 @@ altium nets design.PrjPcb --format json
 Spec files use explicit document extensions: `.schlib-spec`, `.pcblib-spec`,
 `.schdoc-spec`, `.pcbdoc-spec`, and `.prjpcb-spec`.
 
+## Cone viewer (Rune desktop app)
+
+`altium-cone-viewer` is a separate, read-only Linux desktop application for
+exploring schematic connectivity as an interactive "cone" graph: seed a cone
+from a pin or net, then expand one logical connectivity boundary at a time
+instead of rendering the entire net list at once.
+
+```bash
+cargo run -p altium-cone-viewer -- path/to/design.PrjPcb
+```
+
+See [`docs/cone-viewer.md`](docs/cone-viewer.md) for the full usage guide,
+current UI limitations, and the headless `altium nets` alternative.
+
 ### IntLib support
 
 IntLib (Integrated Library) files can be parsed and dumped to extract embedded

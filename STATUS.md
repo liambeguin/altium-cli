@@ -62,19 +62,47 @@ values. The three independently copy-pasted FNV-1a hash implementations
 Known, accepted limitations: repeated sheet instances that reference the
 same source document collapse to the same `DocumentId` instead of distinct
 per-instance identity (document IDs are a hash of the resolved file path);
-schematic rendering is a diagnostic row list, not a geometric pan/zoom
-canvas, so `hit_test_source`/pan/zoom/fit-to-content are unused and only pin
-rows (not net-bearing rows such as labels/power/ports) carry the "Add to new
-cone view" context action, even though `AppState::context_actions` already
-supports `SourceObjectId::Net`; no-connect
-suppression is only applied to pin endpoints, not labels/power/ports at the
-same point; and `altium-cli`'s `nets` command duplicates
-`altium-viewer-core`'s project-loading logic rather than depending on it
-(intentional today to keep the CLI's dependency surface minimal, but a
-drift risk worth revisiting). None of these were introduced by this pass;
-they are tracked here for the next iteration. `rustfmt`/`rustup` are not
-installed in this environment, so `cargo fmt --all -- --check` could not be
-run as part of verification.
+source-schematic rendering is still a diagnostic row list, not a geometric
+pan/zoom canvas, so `hit_test_source` is unused and only pin rows (not
+net-bearing rows such as labels/power/ports) carry the "Add to new cone
+view" context action, even though `AppState::context_actions` already
+supports `SourceObjectId::Net`; no-connect suppression is only applied to
+pin endpoints, not labels/power/ports at the same point; and `altium-cli`'s
+`nets` command duplicates `altium-viewer-core`'s project-loading logic
+rather than depending on it (intentional today to keep the CLI's dependency
+surface minimal, but a drift risk worth revisiting). `rustfmt`/`rustup` are
+not installed in this environment, so `cargo fmt --all -- --check` could
+not be run as part of verification; `cargo check --all-targets` with
+`RUSTFLAGS=-D warnings` is used as a substitute static-check gate.
+
+### Cone graph rendering (2026-11-27)
+
+The cone tab (not the source tab) now renders as a real node/edge graph
+instead of a row list, modeled on Microchip Libero's Netlist Viewer "Logical
+Cone" view (`docs/superpowers/specs/...` unaffected; this is a presentation
+change only, no connectivity/cone-engine semantics changed). New pure,
+Rune-independent layout module `crates/altium-cone-viewer/src/
+graph_layout.rs` assigns each `ConeView` node a column by BFS depth from the
+seed (`view.nodes[0]`, a documented invariant of `ConeState::view()`) and a
+stable row within its column; `crates/altium-cone-viewer/src/cone_view.rs`
+renders boxes (`El::absolute`) for endpoint/net nodes and lines (`Shape`)
+for edges, colored by relation kind via Rune's existing `tok::accent`
+palette. Borrowed directly from Libero: an edge is drawn **solid** once
+neither endpoint is on the unexpanded frontier, and **dashed** (synthesized
+as short segments — `Shape` has no native dash support) while it is —
+clicking a dashed/frontier box dispatches the same `Expand`/`ExpandNet`
+command the old frontier-row list used; clicking a settled (non-frontier)
+box now dispatches `Command::FocusSource`, which previously had no UI entry
+point at all. Pan is native `El::scroll_xy()`; zoom is a new `RuneApp::zoom`
+field (not `.scale()`, which Rune documents as leaving layout size
+unscaled — zoom is instead baked directly into the layout coordinates
+before rendering, so pan and zoom interact correctly) with +/reset/- buttons
+shown above the canvas only while a cone tab is active. `graph_layout.rs`
+has unit tests for a seed-only view, branching children sharing a column,
+and cycle/duplicate-edge handling; the rendering itself could not be
+visually verified in this environment (no `DISPLAY`/`WAYLAND_DISPLAY`).
+Source-tab rendering is unchanged (still the row list described above) —
+that was out of scope for this pass.
 
 ## Plan/apply rebuild (design simplified, 2026-09-05)
 

@@ -10,6 +10,7 @@ use crate::layout::build_layout;
 pub struct RuneApp {
     pub core: Option<AppState>,
     pub status: String,
+    pub zoom: f32,
 }
 
 impl Default for RuneApp {
@@ -27,16 +28,19 @@ impl Default for RuneApp {
             return Self {
                 core: None,
                 status: "Ready; pass a .PrjPcb or .SchDoc path as the first argument".to_owned(),
+                zoom: 1.0,
             };
         };
         match load_project(Path::new(&path)) {
             Ok(project) => Self {
                 core: Some(AppState::new(Arc::new(project))),
                 status: format!("Loaded {path}"),
+                zoom: 1.0,
             },
             Err(error) => Self {
                 core: None,
                 status: error.to_string(),
+                zoom: 1.0,
             },
         }
     }

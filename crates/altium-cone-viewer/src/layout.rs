@@ -1,10 +1,14 @@
 use altium_viewer_core::{Command, Tab};
 use rune::tok::theme;
-use rune::{El, col, el, text};
+use rune::{El, col, el, row, text};
 
 use crate::app::RuneApp;
 use crate::cone_view::render_cone;
 use crate::source_view::render_source_scene;
+
+const ZOOM_STEP: f32 = 1.2;
+const ZOOM_MIN: f32 = 0.25;
+const ZOOM_MAX: f32 = 3.0;
 
 pub fn build_layout(state: &RuneApp) -> El {
     let colors = theme(true);
@@ -66,7 +70,7 @@ pub fn build_layout(state: &RuneApp) -> El {
             |(core, tab)| match tab {
                 Tab::Cone(cone_id) => core
                     .cone(cone_id)
-                    .map(|cone| render_cone(&cone.view(), None))
+                    .map(|cone| render_cone(&cone.view(), core.project().design.as_ref(), state.zoom))
                     .unwrap_or_else(|| col().child(text("Cone tab is unavailable"))),
                 Tab::Source(document_id) => core
                     .project()
@@ -77,7 +81,46 @@ pub fn build_layout(state: &RuneApp) -> El {
                     .unwrap_or_else(|| col().child(text("Source document is unavailable"))),
             },
         );
-    let body = col()
+    let is_cone_tab = state
+        .core
+        .as_ref()
+        .and_then(|core| core.active_tab())
+        .is_some_and(|(_, tab)| matches!(tab, Tab::Cone(_)));
+    let zoom_controls = is_cone_tab.then(|| {
+        row()
+            .gap(6.0)
+            .child(
+                el()
+                    .size(32.0, 28.0)
+                    .radius(4.0)
+                    .fill(colors.card)
+                    .child(text("-").color(colors.text))
+                    .on_press(|state: &mut RuneApp| {
+                        state.zoom = (state.zoom / ZOOM_STEP).clamp(ZOOM_MIN, ZOOM_MAX);
+                    }),
+            )
+            .child(
+                el()
+                    .size(56.0, 28.0)
+                    .radius(4.0)
+                    .fill(colors.card)
+                    .child(text(format!("{:.0}%", state.zoom * 100.0)).color(colors.text))
+                    .on_press(|state: &mut RuneApp| {
+                        state.zoom = 1.0;
+                    }),
+            )
+            .child(
+                el()
+                    .size(32.0, 28.0)
+                    .radius(4.0)
+                    .fill(colors.card)
+                    .child(text("+").color(colors.text))
+                    .on_press(|state: &mut RuneApp| {
+                        state.zoom = (state.zoom * ZOOM_STEP).clamp(ZOOM_MIN, ZOOM_MAX);
+                    }),
+            )
+    });
+    let mut body = col()
         .w_full()
         .h_full()
         .gap(12.0)
@@ -86,8 +129,11 @@ pub fn build_layout(state: &RuneApp) -> El {
         .child(text("Open a .PrjPcb or .SchDoc project").color(colors.text))
         .child(text(project_status).color(colors.text_secondary))
         .child(text(status).color(colors.text_secondary))
-        .child(tabs)
-        .child(content);
+        .child(tabs);
+    if let Some(zoom_controls) = zoom_controls {
+        body = body.child(zoom_controls);
+    }
+    let body = body.child(content);
     col()
         .w_full()
         .h_full()

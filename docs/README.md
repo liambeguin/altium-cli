@@ -9,7 +9,7 @@ Use sources in this order:
 1. [`STATUS.md`](../STATUS.md) for current feature support and known gaps.
 2. [`format/`](format/README.md) for concise format invariants verified against the current Rust implementation.
 3. [`spec-lang/`](spec-lang/README.md) for the implemented spec language and CLI workflows.
-4. [`query-language.md`](query-language.md), [`rendering.md`](rendering.md), and [`testing.md`](testing.md) for current operational surfaces.
+4. [`query-language.md`](query-language.md), [`rendering.md`](rendering.md), [`testing.md`](testing.md), and [`cone-viewer.md`](cone-viewer.md) for current operational surfaces.
 5. [`reference/ad26/`](reference/ad26/README.md) for source-derived AD26 snapshots. These are evidence, not implementation-status documents.
 
 [`proposals/`](proposals/) and [`worklogs/`](worklogs/) are explicitly non-authoritative. They record proposed work and dated investigations.
